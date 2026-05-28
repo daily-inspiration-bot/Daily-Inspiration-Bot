@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 from pathlib import Path
 
@@ -14,6 +15,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users (
             user_id INTEGER PRIMARY KEY,
             username TEXT,
+            password TEXT,
             preferences TEXT DEFAULT 'both',
             time_pref TEXT DEFAULT '09:00',
             last_login TEXT
@@ -80,6 +82,31 @@ def update_time_preference(user_id, time_pref):
     conn.commit()
     conn.close()
     
+def set_user_password(user_id, password):
+    hashed = hashlib.sha256(password.encode()).hexdigest()
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET password=? WHERE user_id=?", (hashed, user_id)
+    )
+    conn.commit()
+    conn.close()
+
+
+def verify_user_password(user_id, password):
+    hashed = hashlib.sha256(password.encode()).hexdigest()
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT password FROM users WHERE user_id=?", (user_id,)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if row and row[0]:
+        return row[0] == hashed
+    return False
+
+
 def seed_content():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
