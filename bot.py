@@ -6,7 +6,8 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from telegram import Bot, Update
 from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
 from config import BOT_TOKEN
-from db import update_time_preference, get_user
+from db import update_time_preference, get_user, set_user_password
+from password_validator import validate_password, format_validation_message
 from pathlib import Path
 import asyncio
 import sys
@@ -101,6 +102,33 @@ async def handle_time_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ Your daily message time has been set to {time_text}.")
     print(f"🔁 Rescheduled job for user {user_id} at new time {time_text}")
 
+async def setpassword(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text(
+            "Please provide a password.\n"
+            "Usage: /setpassword <your_password>\n\n"
+            "Password requirements:\n"
+            "  - At least 8 characters\n"
+            "  - At least one uppercase letter\n"
+            "  - At least one lowercase letter\n"
+            "  - At least one number\n"
+            "  - At least one special character"
+        )
+        return
+
+    password = context.args[0]
+    result = validate_password(password)
+
+    if not result["valid"]:
+        message = format_validation_message(result)
+        await update.message.reply_text(message)
+        return
+
+    user_id = update.effective_user.id
+    set_user_password(user_id, password)
+    await update.message.reply_text("Your password has been set successfully!")
+
+
 async def send_user_id(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     await update.message.reply_text(f"👤 Your user ID is: {user_id}")
@@ -112,6 +140,7 @@ async def main():
     # Handlers
     application.add_handler(CommandHandler("start", start))
     application.add_handler(MessageHandler(filters.TEXT & filters.Regex(r"^\d{2}:\d{2}$"), handle_time_input))
+    application.add_handler(CommandHandler("setpassword", setpassword))
     application.add_handler(CommandHandler("id", send_user_id))
 
     # Scheduler setup
